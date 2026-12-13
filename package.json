@@ -6,30 +6,43 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "eslint ."
   },
   "dependencies": {
+    "@dnd-kit/helpers": "^0.5.4",
+    "@dnd-kit/react": "^0.5.4",
     "@emotion/cache": "^11.11.0",
     "@emotion/react": "^11.11.4",
     "@emotion/styled": "^11.11.5",
-    "@hookform/resolvers": "^3.3.4",
-    "@mui/icons-material": "^5.15.15",
-    "@mui/material": "^5.15.15",
-    "@mui/material-nextjs": "^5.15.11",
-    "@mui/x-data-grid": "^7.14.0",
-    "@next/third-parties": "^14.2.6",
-    "firebase": "^10.12.5",
+    "@hookform/resolvers": "^5.2.2",
+    "@mui/icons-material": "^5.18.0",
+    "@mui/material": "^5.18.0",
+    "@mui/x-data-grid": "^7.29.13",
+    "@next/third-parties": "^16.5.1",
+    "firebase": "^10.14.1",
     "firebaseui": "^6.1.0",
-    "next": "^14.2.6",
-    "pdfjs-dist": "^4.5.136",
-    "react": "^18",
-    "react-dom": "^18",
-    "react-draggable-list": "^4.2.1",
-    "zod": "^3.22.5"
+    "next": "^16.5.1",
+    "pdfjs-dist": "4.10.38",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.51.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "20.12.7",
-    "eslint": "^8",
-    "eslint-config-next": "14.2.2"
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "16.5.1",
+    "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "^8.5.23"
+    },
+    "undici@6": "^6.29.1",
+    "@firebase/firestore": {
+      "@grpc/grpc-js": "~1.13.7"
+    }
   }
 }

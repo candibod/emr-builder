@@ -56,32 +56,30 @@ export function ResumeReview(): React.JSX.Element {
   const [relevantBullets, setRelevantBullets] = React.useState<Array<string>>([]);
   const [generatedText, setGeneratedText] = React.useState<any>({});
   const [bulletEditStatus, setBulletEditStatus] = React.useState({ state: "", bullet: "", id: "" });
-  const params = useParams();
-  const { slug } = params;
+  const params = useParams<{ slug?: string[] }>();
+  const resumeId = params.slug?.[0];
 
-  async function fetchMyAPI() {
-    setIsPending(true);
-    if (slug !== undefined) {
-      const { data, error }: any = await resumeClient.getResumeReview(slug);
-
-      if (error) {
-        console.log("error", error);
-        setIsPending(false);
-        return;
-      }
-
-      console.log(data);
-      if (data) {
-        setIsPending(false);
-        setJobStatsData(data);
-        setResume(data.resume);
-      }
+  const fetchResume = React.useCallback(async () => {
+    if (!resumeId) {
+      setIsPending(false);
+      return;
     }
-  }
+
+    setIsPending(true);
+    const { data, error }: any = await resumeClient.getResumeReview(resumeId);
+    if (error) {
+      console.log("error", error);
+    } else if (data) {
+      setJobStatsData(data);
+      setResume(data.resume);
+    }
+
+    setIsPending(false);
+  }, [resumeId]);
 
   React.useEffect(() => {
-    fetchMyAPI();
-  }, []);
+    void fetchResume();
+  }, [fetchResume]);
 
   const {
     control,
@@ -173,13 +171,15 @@ export function ResumeReview(): React.JSX.Element {
     setBulletEditStatus({ state: "", bullet: "", id: "" });
 
     if (action === "delete") {
-      fetchMyAPI();
+      void fetchResume();
     }
   };
 
   async function updateResume(action: string, resume_data: any, is_resume_data_update: boolean = false) {
+    if (!resumeId) return;
+
     setIsPending(true);
-    const { data, error }: any = await resumeClient.updateResume(slug[0], action, resume_data);
+    const { data, error }: any = await resumeClient.updateResume(resumeId, action, resume_data);
 
     if (error) {
       console.log("error", error);
@@ -473,7 +473,6 @@ export function ResumeReview(): React.JSX.Element {
               matchedSkills={jobStatsData ? jobStatsData.matched_skills : ""}
               handleEditAction={(action, index, any) => handleEditAction(action, index, any)}
               handleClickCancel={handleBulletClickCancel}
-              setIsPending={setIsPending}
             />
           </Box>
         </>

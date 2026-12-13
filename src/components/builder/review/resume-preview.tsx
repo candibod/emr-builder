@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
@@ -18,22 +17,14 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 
-import DraggableList from "react-draggable-list";
+import { move } from "@dnd-kit/helpers";
+import { DragDropProvider } from "@dnd-kit/react";
+import { useSortable } from "@dnd-kit/react/sortable";
 import type { Resume } from "../../../lib/client";
 
-interface PlanetListItem {
+interface SortableBullet {
   id: string;
   bullet: string;
-}
-
-interface PlanetProps {
-  item: PlanetListItem;
-  itemSelected: number;
-  dragHandleProps: object;
-}
-
-interface PlanetState {
-  value: number;
 }
 
 interface ResumePreviewProps {
@@ -42,80 +33,32 @@ interface ResumePreviewProps {
   bulletEditStatus: { state: string; bullet: string; id: string };
   handleClickCancel(action: string): any;
   handleEditAction(action: string, index: string, data?: any): any;
-  setIsPending(action: boolean): any;
 }
 
-interface bulletList {
-  experience: Array<Array<{ id: string; bullet: string }>>;
-  projects: Array<Array<{ id: string; bullet: string }>>;
-}
+function SortableBulletRow({ item, index }: { item: SortableBullet; index: number }) {
+  const { ref, handleRef, isDragging } = useSortable({ id: item.id, index });
 
-const styles = {
-  skillHighlight: {
-    backgroundColor: "#d7ffdf",
-  },
-};
-
-class PlanetItem extends React.Component<PlanetProps, PlanetState> {
-  // getDragHeight() {
-  //   return this.props.item.subtitle ? 47 : 28;
-  // }
-
-  render() {
-    const { item, itemSelected, dragHandleProps } = this.props;
-    const scale = itemSelected * 0.05 + 1;
-    const shadow = itemSelected * 15 + 1;
-    const dragged = itemSelected !== 0;
-
-    return (
-      <div
-        className={"item"}
-        style={{
-          transform: `scale(${scale})`,
-          boxShadow: `rgba(0, 0, 0, 0.3) 0px ${shadow}px ${2 * shadow}px 0px`,
-        }}
+  return (
+    <div className="item" ref={ref} style={{ boxShadow: isDragging ? "0 4px 12px #0003" : undefined }}>
+      <button
+        type="button"
+        className="dragHandle"
+        ref={handleRef}
+        aria-label={`Reorder bullet ${index + 1}`}
+        style={{ touchAction: "none" }}
       >
-        <div className="dragHandle" {...dragHandleProps}>
-          <DragIndicatorIcon />
-        </div>
-        <div>{item.bullet}</div>
-      </div>
-    );
-  }
+        <DragIndicatorIcon />
+      </button>
+      <div>{item.bullet}</div>
+    </div>
+  );
 }
 
-export function ResumePreview({ resumeDetails, matchedSkills, bulletEditStatus, handleClickCancel, handleEditAction, setIsPending }: ResumePreviewProps): React.JSX.Element {
-  const router = useRouter();
-  const _container = React.createRef<HTMLDivElement>();
-  const [updateLog, setUpdateLog] = React.useState<any>({});
+export function ResumePreview({ resumeDetails, matchedSkills, bulletEditStatus, handleClickCancel, handleEditAction }: ResumePreviewProps): React.JSX.Element {
+  const [updateLog, setUpdateLog] = React.useState<Record<string, string>>({});
   const [resume, setResume] = React.useState<Resume | undefined>(undefined);
   const [userAction, SetUserAction] = React.useState<{ state: string; bullet: string; id: string }>({ state: "", bullet: "", id: "" });
-
-  let tempBulletPointsList: bulletList = { experience: [], projects: [] };
-  if (resumeDetails) {
-    resumeDetails.experience.forEach((experience, index) => {
-      tempBulletPointsList["experience"][index] = [];
-
-      for (let i = 0; i < experience.bullets.length; i++) {
-        tempBulletPointsList["experience"][index][i] = {
-          id: i.toString(),
-          bullet: experience.bullets[i],
-        };
-      }
-    });
-
-    resumeDetails.projects.forEach((project, index) => {
-      tempBulletPointsList["projects"][index] = [];
-
-      for (let i = 0; i < project.bullets.length; i++) {
-        tempBulletPointsList["projects"][index][i] = {
-          id: i.toString(),
-          bullet: project.bullets[i],
-        };
-      }
-    });
-  }
-  const [bulletPointsList, setBulletPointsList] = React.useState<bulletList>(tempBulletPointsList);
+  const [sortableBullets, setSortableBullets] = React.useState<SortableBullet[][]>([]);
 
   React.useEffect(() => {
     setResume(resumeDetails);
@@ -143,18 +86,36 @@ export function ResumePreview({ resumeDetails, matchedSkills, bulletEditStatus, 
     return updated_string;
   }
 
-  function _onListChange(newList: ReadonlyArray<PlanetListItem>, exp_index: number) {
-    const updatedList = [...newList];
-    const newBulletPointsList = structuredClone(bulletPointsList);
+  function handleClickAction(action: string) {
+    if (action === "reorder" && resume) {
+      setSortableBullets(
+        resume.experience.map(({ bullets }) =>
+          bullets.map((bullet, index) => ({ id: String(index), bullet }))
+        )
+      );
+    }
 
-    newBulletPointsList["experience"][exp_index] = updatedList;
-    setBulletPointsList(newBulletPointsList);
-    console.log(newList);
-    console.log(newBulletPointsList);
+    if (action === "edit") setUpdateLog({});
+    SetUserAction({ state: action, bullet: "", id: "" });
   }
 
-  function handleClickAction(action: string) {
-    SetUserAction({ state: action, bullet: "", id: "" });
+  function handleSaveOrder() {
+    const changes: Record<string, string> = {};
+    sortableBullets.forEach((items, experienceIndex) => {
+      items.forEach(({ bullet }, bulletIndex) => {
+        if (bullet !== resume?.experience[experienceIndex].bullets[bulletIndex]) {
+          changes[`exp_${experienceIndex}_${bulletIndex}`] = bullet;
+        }
+      });
+    });
+
+    if (Object.keys(changes).length === 0) {
+      SetUserAction({ state: "", bullet: "", id: "" });
+      handleClickCancel("");
+      return;
+    }
+
+    handleEditAction("edit", "", changes);
   }
 
   function handleAddBullet(e: React.MouseEvent<HTMLDivElement>, index: string) {
@@ -167,13 +128,9 @@ export function ResumePreview({ resumeDetails, matchedSkills, bulletEditStatus, 
 
   function handleDeleteBullet(e: React.MouseEvent<SVGSVGElement>, category: string, category_id: number, bullet_id: number) {
     if (category === "exp") {
-      let updatedList = resume?.experience[category_id]["bullets"];
-      updatedList?.splice(bullet_id, 1);
-
-      let updatedResume = structuredClone(resume);
-      if (updatedList && updatedResume) {
-        updatedResume.experience[category_id]["bullets"] = updatedList;
-
+      const updatedResume = structuredClone(resume);
+      if (updatedResume) {
+        updatedResume.experience[category_id].bullets.splice(bullet_id, 1);
         setResume(updatedResume);
       }
     }
@@ -181,12 +138,12 @@ export function ResumePreview({ resumeDetails, matchedSkills, bulletEditStatus, 
   }
 
   function handleClickSave() {
-    setUpdateLog(updateLog);
     handleEditAction("edit", "", updateLog);
   }
 
   const handleEditInput = (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>, index: string) => {
-    updateLog[index] = event.target.value;
+    const value = event.target.value;
+    setUpdateLog((previous) => ({ ...previous, [index]: value }));
   };
 
   return resume ? (
@@ -312,14 +269,18 @@ export function ResumePreview({ resumeDetails, matchedSkills, bulletEditStatus, 
                     )}
 
                     {userAction.state === "reorder" && (
-                      <Box component="div" ref={_container} sx={{ mt: 1 }}>
-                        <DraggableList<PlanetListItem, void, PlanetItem>
-                          itemKey="id"
-                          template={PlanetItem}
-                          list={bulletPointsList["experience"][exp_index]}
-                          onMoveEnd={(newList) => _onListChange(newList, exp_index)}
-                          container={() => document.body}
-                        />
+                      <Box sx={{ mt: 1 }}>
+                        <DragDropProvider
+                          onDragEnd={(event) => {
+                            setSortableBullets((lists) =>
+                              lists.map((items, index) => index === exp_index ? move(items, event) : items)
+                            );
+                          }}
+                        >
+                          {sortableBullets[exp_index]?.map((item, index) => (
+                            <SortableBulletRow key={item.id} item={item} index={index} />
+                          ))}
+                        </DragDropProvider>
                       </Box>
                     )}
 
@@ -393,7 +354,7 @@ export function ResumePreview({ resumeDetails, matchedSkills, bulletEditStatus, 
             </Button>
           )}
           {userAction.state === "reorder" && (
-            <Button variant="contained" onClick={() => handleClickCancel("reorder")} startIcon={<CheckCircleOutlineIcon />}>
+            <Button variant="contained" onClick={handleSaveOrder} startIcon={<CheckCircleOutlineIcon />}>
               Save
             </Button>
           )}
